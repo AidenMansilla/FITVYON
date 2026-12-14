@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>FITVYON V4</title>
+<title>FITVYON V5</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#0b1014;color:#f5f7f8;font:16px system-ui;padding:24px 18px 110px}
@@ -30,7 +30,7 @@ button:disabled{opacity:.5}
 <body>
 <main>
 <h1>FIT<em>VYON</em></h1>
-<small>SCAN. TRACK. TRANSFORM. · V4</small>
+<small>SCAN. TRACK. TRANSFORM. · V5</small>
 
 <section id="home">
 <h2 id="welcome">Welcome to FITVYON</h2>
@@ -65,7 +65,7 @@ button:disabled{opacity:.5}
 <label>Reference stick length (inches)<input id="refLength" type="number" min="1" max="120" step=".1" placeholder="e.g. 36"></label>
 <button id="calibrate" type="button">Mark reference and height</button>
 <p id="calStatus"></p>
-<div id="scanResults" aria-live="polite"></div>
+<div id="scanResults" aria-live="polite"></div><button type="button" id="scanToPlan">Continue to my personalized plan</button>
 <label>Scale weight (lbs, optional)<input id="scaleWeight" type="number" min="1" max="1500" step=".1"></label>
 <label>Waist circumference (inches, optional)<input id="waist" type="number" min="1" max="150" step=".1"></label>
 <label>Adult body-fat formula<select id="formula"><option value="">Do not estimate</option><option value="0">Male reference formula</option><option value="1">Female reference formula</option></select></label>
@@ -88,7 +88,7 @@ button:disabled{opacity:.5}
 <label>Body Fat % (optional)
 <input id="fat" type="number" min="0" max="100" step="0.1">
 </label>
-<button>Save Measurements</button>
+<button>Save Measurements &amp; Build My Plan</button>
 </form>
 </article>
 </section>
@@ -119,7 +119,7 @@ button:disabled{opacity:.5}
 <label>Weight (lbs)<input id="weightPlan" type="number" min="70" max="700" step=".1" required></label>
 <button type="button" id="useScan">Use latest saved measurements</button>
 <label>Activity<select id="activityPlan"><option value="1.2">Mostly seated</option><option value="1.375">Light activity</option><option value="1.55">Moderate activity</option><option value="1.725">Very active</option></select></label>
-<label>Goal<select id="goalPlan"><option value="maintain">Get fitter / maintain</option><option value="muscle">Build muscle</option><option value="lose">Gradual fat loss</option></select></label>
+<label>Goal<select id="goalPlan"><option value="maintain">Body recomposition / fitness</option><option value="muscle">Lean bulk / build muscle</option><option value="lose">Lean &amp; fit / gradual fat loss</option></select></label>
 <label>Training experience<select id="levelPlan"><option value="beginner">Beginner</option><option value="experienced">Experienced</option></select></label>
 <label>Equipment<select id="equipmentPlan"><option value="home">Home / bodyweight</option><option value="gym">Gym</option></select></label>
 <label>Food preference<select id="foodPlan"><option value="mixed">Mixed diet</option><option value="vegetarian">Vegetarian</option></select></label>
@@ -303,7 +303,9 @@ fat:$('fat').value===''?null:+$('fat').value
 
 if(store('fitvyon',[r,...records])){
 records.unshift(r);
-go('progress');
+go('coach');
+$('useScan').click();
+$('planForm').scrollIntoView({block:'start'});
 }
 };
 
@@ -343,7 +345,8 @@ let img=null;
 let photoRevision=0;
 let stage='photo';
 let detector=null;
-let lastPose=null, marks=[], marking=false, faceDetector=null;
+let lastPose=null, marks=[], marking=false, faceDetector=null, scanSummary={};
+$('scanToPlan').onclick=()=>{go('coach');if($('height').value)$('heightPlan').value=$('height').value;if($('weight').value)$('weightPlan').value=$('weight').value;$('planForm').scrollIntoView({block:'start'});};
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 $('calibrate').onclick=()=>{if(!img){$('calStatus').textContent='Upload a body photo first.';return;} marks=[];marking=true;$('calStatus').textContent='Tap the first end of the reference stick.';};
 canvasPlaceholder();
@@ -372,6 +375,7 @@ if(Math.abs(p(19).y-p(11).y)<shoulder*.4&&Math.abs(p(20).y-p(12).y)<shoulder*.4&
 w=Number($('scaleWeight').value)||null;
 const waist=Number($('waist').value), sex=$('formula').value;
 if(h&&waist>0&&sex!==''){const v=64-20*h/waist+12*Number(sex);if(v>0&&v<70)fat=v;}
+scanSummary={height:h,weight:w,fat,span};
 const fmt=(v,u)=>v==null?'Not available':v.toFixed(1)+' '+u;
 $('scanResults').replaceChildren();
 for(const [label,value] of [['Height (calibrated estimate)',fmt(h,'in')],['Weight (scale entry)',fmt(w,'lb')],['Body fat (adult RFM estimate)',fmt(fat,'%')],['Wingspan (index-tip proxy)',fmt(span,'in')]]){const p=document.createElement('p');p.textContent=label+': '+value;$('scanResults').append(p);}
@@ -548,7 +552,8 @@ e.preventDefault();const out=$('planOutput');out.replaceChildren();
 const add=(tag,s)=>{const el=document.createElement(tag);el.textContent=s;out.append(el);};
 const age=+$('agePlan').value,cm=+$('heightPlan').value*2.54,kg=+$('weightPlan').value*.45359237,goal=$('goalPlan').value;
 const bmi=kg/(cm/100)**2;
-if($('specialPlan').checked||bmi<18.5){add('p','A personalized calorie target is not appropriate here. Consult a registered dietitian or clinician for guidance.');return;}
+if($('specialPlan').checked||(bmi<18.5&&goal==='lose')){add('p','A personalized calorie target is not appropriate here. Consult a registered dietitian or clinician for guidance.');return;}
+add('h3','Your body report');add('p','Height: '+(cm/2.54).toFixed(1)+' in · Weight: '+(kg/.45359237).toFixed(1)+' lb · Age: '+age);add('p','BMI: '+bmi.toFixed(1)+' (screening measure, not body fat or fitness).');if(scanSummary.span!=null)add('p','Scan wingspan estimate: '+scanSummary.span.toFixed(1)+' in');if(scanSummary.fat!=null)add('p','Waist-based body fat estimate: '+scanSummary.fat.toFixed(1)+'%');if(bmi<18.5){add('p','Your BMI is below the usual adult reference range. Consult a clinician or dietitian before pursuing a body-change plan.');return;}
 const bmr=10*kg+6.25*cm-5*age+Number($('sexPlan').value);
 const maintenance=bmr*Number($('activityPlan').value);
 const delta=goal==='muscle'?200:goal==='lose'? -Math.min(300,maintenance*.1):0;
@@ -560,12 +565,24 @@ add('h3','Daily nutrition targets');add('h2',kcal+' kcal/day');
 add('p',protein+' g protein · '+carbs+' g carbohydrates · '+fat+' g fat');
 add('p','Estimated maintenance: '+Math.round(maintenance)+' kcal/day. Mifflin–St Jeor equation with activity multiplier. Reassess after 2–4 weeks using energy, performance and weight trends.');
 const veg=$('foodPlan').value==='vegetarian';
-const meals=[['Breakfast',.25,'Greek yogurt, oats, berries and nuts'],['Lunch',.30,veg?'Tofu, rice, vegetables and olive oil':'Chicken, rice, vegetables and olive oil'],['Snack',.15,'Greek yogurt, fruit and nut butter'],['Dinner',.30,veg?'Lentils, quinoa and vegetables':'Salmon, potatoes and vegetables']];
-add('h3','Daily meal plan');
-let allocated=0;meals.forEach(([name,fraction,food],i)=>{const target=i===3?kcal-allocated:Math.round(kcal*fraction);allocated+=target;add('p',name+' · '+target+' kcal target — '+food+'. Adjust weighed portions using package nutrition labels to reach this target.');});
-add('small','Meal ideas are not portion-calculated recipes. Check allergies and dietary needs.');
+// Approximate kcal and protein/carbs/fat per 100 g edible food; cooked where noted.
+const foods={oats:[389,16.9,66.3,6.9],yogurt:[59,10.3,3.6,.4],berries:[50,.7,12,.3],almonds:[579,21,22,50],chicken:[165,31,0,3.6],rice:[130,2.7,28,.3],broccoli:[35,2.4,7,.4],oil:[884,0,0,100],tofu:[144,17.3,2.8,8.7],banana:[89,1.1,23,.3],peanutButter:[588,25,20,50],salmon:[206,22,0,12],potato:[87,1.9,20,.1],lentils:[116,9,20,.4],quinoa:[120,4.4,21.3,1.9]};
+const names={oats:'Dry oats',yogurt:'Plain nonfat Greek yogurt',berries:'Berries',almonds:'Almonds',chicken:'Cooked chicken breast',rice:'Cooked rice',broccoli:'Cooked broccoli',oil:'Olive oil',tofu:'Firm tofu',banana:'Banana',peanutButter:'Peanut butter',salmon:'Cooked salmon',potato:'Boiled potato',lentils:'Cooked lentils',quinoa:'Cooked quinoa'};
+const meals=[['Breakfast',.25,[['oats',50],['yogurt',200],['berries',100],['almonds',15]]],['Lunch',.30,[[veg?'tofu':'chicken',180],['rice',180],['broccoli',150],['oil',10]]],['Snack',.15,[['yogurt',200],['banana',120],['peanutButter',20]]],['Dinner',.30,veg?[['lentils',200],['quinoa',150],['broccoli',150],['oil',10]]:[['salmon',170],['potato',250],['broccoli',150],['oil',5]]]];
+add('h3',goal==='muscle'?'Lean bulk meal plan':goal==='lose'?'Calorie deficit meal plan':'Balanced recomposition meal plan');
+const total=[0,0,0,0];
+meals.forEach(([name,fraction,items])=>{
+const base=items.reduce((s,[k,g])=>s+foods[k][0]*g/100,0);
+const scale=kcal*fraction/base;const sums=[0,0,0,0];
+add('h3',name);
+items.forEach(([k,g])=>{const grams=Math.max(1,Math.round(g*scale));add('p',names[k]+' — '+grams+' g');foods[k].forEach((v,i)=>sums[i]+=v*grams/100);});
+sums.forEach((v,i)=>total[i]+=v);
+add('small',Math.round(sums[0])+' kcal · '+Math.round(sums[1])+' g protein · '+Math.round(sums[2])+' g carbs · '+Math.round(sums[3])+' g fat');
+});
+add('h3','Estimated meal totals');add('p',Math.round(total[0])+' kcal · '+Math.round(total[1])+' g protein · '+Math.round(total[2])+' g carbs · '+Math.round(total[3])+' g fat');
+add('small','Portions are scaled to calorie targets; actual macros may differ from targets. Nutrition values are approximate generic reference values, not a live verified database. Check labels, allergies and dietary restrictions.');
 const gym=$('equipmentPlan').value==='gym',advanced=$('levelPlan').value==='experienced';
-add('h3','Weekly workout plan');
+add('h3','Weekly workout plan');add('p',goal==='muscle'?'Focus: progressive resistance training and recovery.':goal==='lose'?'Focus: maintain strength and add comfortable cardio.':'Focus: gradually improve strength and aerobic fitness.');
 const a=gym?'Leg press, chest press, seated row, Romanian deadlift, plank':'Chair squats, incline push-ups, backpack rows, glute bridges, dead bugs';
 const b=gym?'Goblet squat, lat pulldown, dumbbell shoulder press, hamstring curl, side plank':'Supported split squats, wall push-ups, backpack rows, hip hinges, side plank';
 const sets=advanced?'3 sets of 8–12 reps':'2 sets of 8–12 reps';
