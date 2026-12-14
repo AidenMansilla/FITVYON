@@ -70,8 +70,8 @@ button:disabled{opacity:.5}
 <label>Waist circumference (inches, optional)<input id="waist" type="number" min="1" max="150" step=".1"></label>
 <label>Adult body-fat formula<select id="formula"><option value="">Do not estimate</option><option value="0">Male reference formula</option><option value="1">Female reference formula</option></select></label>
 <button id="calculate" type="button">Calculate scan measurements</button>
-<h3>Jawline scan</h3><p>Upload a straight-on face photo with a neutral expression.</p>
-<input id="faceFile" type="file" accept="image/*"><button id="faceScan" type="button">Analyze jawline</button><p id="faceResult" role="status"></p>
+<h3>Facial structure scan</h3><p>Take a close-up, straight-on face photo with a neutral expression and even lighting. Full-body photos are too distant for reliable facial geometry.</p>
+<input id="faceFile" type="file" accept="image/*" capture="user"><button id="faceScan" type="button">Analyze jawline</button><p id="faceResult" role="status"></p><canvas id="faceMesh" hidden></canvas>
 <button id="analyze" disabled>Analyze Body With AI</button>
 <p id="status" role="status">Select a photo to begin.</p>
 <small>Photos are processed in your browser. The AI model downloads from external servers. Pose detection does not measure height, weight or body fat.</small>
@@ -400,17 +400,18 @@ if(fat!==null)$('fat').value=fat.toFixed(1);
 $('calculate').onclick=calculateScan;
 $('faceScan').onclick=async()=>{
 const f=$('faceFile').files[0];if(!f){$('faceResult').textContent='Choose a face photo.';return;}
-$('faceScan').disabled=true;const url=URL.createObjectURL(f);
+$('faceMesh').hidden=true;$('faceScan').disabled=true;const url=URL.createObjectURL(f);
 try{
 $('faceResult').textContent='Loading facial landmark model...';
 const m=await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21/vision_bundle.mjs');
 if(!faceDetector){const files=await m.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21/wasm');faceDetector=await m.FaceLandmarker.createFromOptions(files,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task',delegate:'CPU'},runningMode:'IMAGE',numFaces:1});}
 const im=new Image();await new Promise((ok,no)=>{im.onload=ok;im.onerror=no;im.src=url;});
 const p=faceDetector.detect(im).faceLandmarks[0];if(!p)throw Error('No face detected');
+const mesh=$('faceMesh'),s=Math.min(1,900/Math.max(im.width,im.height));mesh.width=Math.round(im.width*s);mesh.height=Math.round(im.height*s);const mx=mesh.getContext('2d');mx.drawImage(im,0,0,mesh.width,mesh.height);mx.fillStyle='#8cf54a';for(const pt of p){mx.beginPath();mx.arc(pt.x*mesh.width,pt.y*mesh.height,1.5,0,Math.PI*2);mx.fill();}mesh.hidden=false;
 const d=(a,b)=>Math.hypot((p[a].x-p[b].x)*im.width,(p[a].y-p[b].y)*im.height);
 const cheek=d(234,454), jaw=d(172,397), ratio=jaw/cheek;
 if(!Number.isFinite(ratio))throw Error('Invalid face geometry');
-$('faceResult').textContent='Approximate jawline shape: '+(ratio>.85?'Broad / square-like':ratio<.68?'Tapered / V-shaped':'Intermediate / rounded-like')+'. Experimental geometric classification; camera angle and expression affect results.';
+$('faceResult').textContent='Facial landmarks detected: '+p.length+'. Approximate jawline shape: '+(ratio>.85?'Broad / square-like':ratio<.68?'Tapered / V-shaped':'Intermediate / rounded-like')+'. Experimental geometric classification; camera angle and expression affect results.';
 }catch(e){$('faceResult').textContent='Face scan unavailable: '+e.message;}finally{URL.revokeObjectURL(url);$('faceScan').disabled=false;}
 };
 let busy=false;
@@ -485,10 +486,10 @@ stage='pose model';
 detector=await m.PoseLandmarker.createFromOptions(files,{
 baseOptions:{
 delegate:'CPU',
-modelAssetPath:'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task'
+modelAssetPath:'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task'
 },
 runningMode:'IMAGE',
-numPoses:1
+numPoses:1,minPoseDetectionConfidence:.4,minPosePresenceConfidence:.4
 });
 }
 
@@ -668,16 +669,16 @@ liveLast=v.currentTime;o.width=v.videoWidth;o.height=v.videoHeight;
 const pts=liveModel.detectForVideo(v,performance.now()).landmarks[0];
 const good=p=>p&&(p.visibility??0)>.45&&p.x>.025&&p.x<.975&&p.y>.025&&p.y<.975;
 const side=liveShots.length===1,upper=[11,12].some(i=>good(pts?.[i])),lower=[27,28,31,32].some(i=>good(pts?.[i]));
-const fit=pts&&upper&&lower&&(side?[23,24].some(i=>good(pts[i])):[11,12,23,24,27,28].every(i=>good(pts[i])))&&Math.min(...pts.filter(good).map(p=>p.y))>.035&&Math.max(...pts.filter(good).map(p=>p.y))<.965;
+const head=pts&&[0,7,8].some(i=>good(pts[i]));const fit=pts&&head&&upper&&lower&&(side?[23,24].some(i=>good(pts[i])):[11,12,23,24,27,28].every(i=>good(pts[i])));
 x.strokeStyle='#8cf54a';x.fillStyle='#8cf54a';x.lineWidth=3;
-if(pts){for(const [a,b] of [[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28]])if(good(pts[a])&&good(pts[b])){x.beginPath();x.moveTo(pts[a].x*o.width,pts[a].y*o.height);x.lineTo(pts[b].x*o.width,pts[b].y*o.height);x.stroke();}for(const p of pts.filter(good)){x.beginPath();x.arc(p.x*o.width,p.y*o.height,4,0,Math.PI*2);x.fill();}}
-if(!fit){liveReady=0;$('liveStatus').textContent=liveAngles[liveShots.length]+' · Step back, keep shoulders and feet visible, improve lighting if needed.';}
+if(pts){for(const [a,b] of [[0,7],[0,8],[7,11],[8,12],[27,29],[29,31],[28,30],[30,32],[15,17],[15,19],[16,18],[16,20],[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28]])if(good(pts[a])&&good(pts[b])){x.beginPath();x.moveTo(pts[a].x*o.width,pts[a].y*o.height);x.lineTo(pts[b].x*o.width,pts[b].y*o.height);x.stroke();}for(const p of pts.filter(good)){x.beginPath();x.arc(p.x*o.width,p.y*o.height,4,0,Math.PI*2);x.fill();}}
+if(!fit){liveReady=0;$('liveStatus').textContent=liveAngles[liveShots.length]+' · Step back, keep your head, shoulders, hips and feet visible, improve lighting if needed.';}
 else{if(!liveReady)liveReady=performance.now();const left=3000-(performance.now()-liveReady);$('liveStatus').textContent=liveAngles[liveShots.length]+' · Hold still: '+Math.max(1,Math.ceil(left/1000));if(left<=0){const shot=document.createElement('canvas'),scale=Math.min(1,1000/Math.max(v.videoWidth,v.videoHeight));shot.width=Math.round(v.videoWidth*scale);shot.height=Math.round(v.videoHeight*scale);shot.getContext('2d').drawImage(v,0,0,shot.width,shot.height);liveShots.push(shot);const tile=document.createElement('div'),label=document.createElement('small');label.textContent=['Front','Side','Back'][liveShots.length-1];tile.append(label,shot);$('liveShots').append(tile);liveReady=0;$('liveUse').hidden=false;if(liveShots.length===3){stopLive();$('liveStatus').textContent='Three captures complete. Analyze the front photo or clear captures.';return;} $('liveStatus').textContent='Next: '+liveAngles[liveShots.length];liveTimer=setTimeout(()=>liveTick(session),5000);return;}}
 }
 }catch(e){stopLive();$('liveStatus').textContent='Live tracking stopped. Try again or upload a photo.';return;}
 liveTimer=setTimeout(()=>liveTick(session),150);
 }
-$('liveStart').onclick=async()=>{if(liveStarting||liveStream)return;if(liveShots.length===3){$('liveStatus').textContent='Clear captures to start again.';return;}const session=++liveSession;liveStarting=true;$('liveStart').disabled=true;$('liveStop').hidden=false;$('liveStatus').textContent='Requesting camera permission and loading AI…';try{const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'user'},width:{ideal:720},height:{ideal:1280}},audio:false});if(session!==liveSession){stream.getTracks().forEach(t=>t.stop());return;}liveStream=stream;$('liveVideo').srcObject=stream;$('liveView').hidden=false;await $('liveVideo').play();if(!liveModel){const m=await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21/vision_bundle.mjs');const files=await m.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21/wasm');liveModel=await m.PoseLandmarker.createFromOptions(files,{baseOptions:{delegate:'CPU',modelAssetPath:'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task'},runningMode:'VIDEO',numPoses:1});}if(session!==liveSession)return;liveStarting=false;liveLast=-1;liveTick(session);}catch(e){if(session!==liveSession)return;stopLive();$('liveStatus').textContent='Camera unavailable. Allow camera access in Safari or use photo upload.';}};
+$('liveStart').onclick=async()=>{if(liveStarting||liveStream)return;if(liveShots.length===3){$('liveStatus').textContent='Clear captures to start again.';return;}const session=++liveSession;liveStarting=true;$('liveStart').disabled=true;$('liveStop').hidden=false;$('liveStatus').textContent='Requesting camera permission and loading AI…';try{const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'user'},width:{ideal:720},height:{ideal:1280}},audio:false});if(session!==liveSession){stream.getTracks().forEach(t=>t.stop());return;}liveStream=stream;$('liveVideo').srcObject=stream;$('liveView').hidden=false;await $('liveVideo').play();if(!liveModel){const m=await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21/vision_bundle.mjs');const files=await m.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21/wasm');liveModel=await m.PoseLandmarker.createFromOptions(files,{baseOptions:{delegate:'CPU',modelAssetPath:'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task'},runningMode:'VIDEO',numPoses:1,minPoseDetectionConfidence:.4,minPosePresenceConfidence:.4,minTrackingConfidence:.4});}if(session!==liveSession)return;liveStarting=false;liveLast=-1;liveTick(session);}catch(e){if(session!==liveSession)return;stopLive();$('liveStatus').textContent='Camera unavailable. Allow camera access in Safari or use photo upload.';}};
 $('liveStop').onclick=()=>{stopLive();$('liveStatus').textContent='Camera stopped.';};
 $('liveClear').onclick=()=>{stopLive();liveShots=[];$('liveShots').replaceChildren();$('liveUse').hidden=true;$('liveStatus').textContent='Captures cleared.';};
 $('liveUse').onclick=()=>{if(!liveShots.length||busy)return;stopLive();photoRevision++;img=liveShots[0];lastPose=null;marks=[];marking=false;$('scanResults').replaceChildren();$('calStatus').textContent='';canvas.width=img.width;canvas.height=img.height;ctx.drawImage(img,0,0);canvas.hidden=false;$('analyze').disabled=false;$('analyze').click();};
