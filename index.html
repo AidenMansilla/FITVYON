@@ -16,7 +16,7 @@ button,input,select{font:inherit;border-radius:12px;padding:13px;width:100%;marg
 button{border:0;background:#8cf54a;color:#101418;font-weight:750}
 input,select{background:#101418;color:white;border:1px solid #53616a}
 nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#1b242c;padding:8px 4px calc(8px + env(safe-area-inset-bottom));z-index:3}
-nav button{background:transparent;color:#8cf54a;font-size:12px;padding:8px 2px}
+nav button{min-width:0;flex:1;font-size:10px!important;background:transparent;color:#8cf54a;font-size:12px;padding:8px 2px}
 .metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .metrics article{padding:12px;min-width:0}
 .metrics strong{display:block;font-size:19px;margin-top:8px}
@@ -170,12 +170,12 @@ button:disabled{opacity:.5}
 <label>Health considerations<select id="suppHealth"><option value="unknown">Not sure / prefer not to say</option><option value="yes">Medication, medical condition, pregnancy or breastfeeding</option><option value="no">None known</option></select></label>
 <button id="suppReview">Review supplement information</button><div id="suppOutput" aria-live="polite"></div></article>
 <article><h3>Quality and safety</h3><p>Look for independent testing such as NSF Certified for Sport, USP Verified or Informed Sport. Certification is product-specific and does not prove effectiveness. Avoid fat burners, proprietary stimulant blends and unverified products.</p><p><a style="color:#8cf54a" href="https://ods.od.nih.gov/factsheets/list-all/" target="_blank" rel="noopener noreferrer">NIH supplement fact sheets</a> · <a style="color:#8cf54a" href="https://www.nsfsport.com/" target="_blank" rel="noopener noreferrer">NSF Certified for Sport</a></p></article></section>
-<nav>
+<section id="schedule" hidden><h2>My Schedule</h2><article class="hero"><h3>Lock In Today</h3><label>Choose date<input type="date" id="dayDate"></label><h2 id="dayScore">0 / 0 completed</h2><progress id="dayProgress" value="0" max="1" style="width:100%;accent-color:#8cf54a"></progress><p id="weekScore"></p><button id="dayImport">Import my meal &amp; sleep plan</button></article><article><h3>Daily routine</h3><div id="dayTasks"></div><form id="dayAdd"><label>Activity<input id="dayName" required maxlength="100" placeholder="Gym, breakfast, class..."></label><label>Time<input type="time" id="dayTime" required></label><button>Add activity</button></form></article><article><h3>Water intake</h3><h2 id="dayWater">0 mL</h2><button id="dayCup">+250 mL</button><button id="dayBottle">+500 mL</button><form id="dayWaterForm"><label>Custom amount (mL)<input id="dayAmount" type="number" min="1" max="2000" required></label><button>Log water</button></form><button id="dayUndo">Undo last water entry</button><small>Track what you actually drink. Hydration needs vary.</small></article><article><h3>Daily notes</h3><textarea id="dayNotes" maxlength="1000" rows="4" style="width:100%;background:#101418;color:white;border-radius:12px;padding:12px" placeholder="Meals eaten, workout details, energy, sleep..."></textarea><button id="daySaveNotes">Save notes</button><p id="dayMessage" role="status"></p></article><small>Stored in this browser only. No notifications or cloud sync yet.</small></section><nav>
 <button onclick="go('home')">Home</button>
 <button onclick="go('scan')">Scan</button>
 <button onclick="go('progress')">Progress</button>
 <button onclick="go('coach')">Coach</button>
-<button onclick="go('supplements')">Supps</button><button onclick="go('profile')">Profile</button>
+<button onclick="go('supplements')">Supps</button><button onclick="go('schedule')">Schedule</button><button onclick="go('profile')">Profile</button>
 </nav>
 
 <script>
@@ -205,10 +205,11 @@ return false;
 
 function go(id){
 if(id!=='scan')stopLive();
-for(const p of ['home','scan','progress','coach','supplements','profile']){
+for(const p of ['home','scan','progress','coach','supplements','schedule','profile']){
 $(p).hidden=p!==id;
 }
 render();
+if(id==='schedule')renderDay();
 scrollTo(0,0);
 }
 
@@ -350,7 +351,7 @@ $('reset').onclick=()=>{
 if(confirm('Delete all FITVYON data?')){
 localStorage.removeItem('fitvyon');
 localStorage.removeItem('fitvyonProfile');
-localStorage.removeItem('fitvyonSchedule');
+localStorage.removeItem('fitvyonSchedule');localStorage.removeItem('fitvyonDays');dayData={};
 location.reload();
 }
 };
@@ -682,6 +683,19 @@ $('liveStop').onclick=()=>{stopLive();$('liveStatus').textContent='Camera stoppe
 $('liveClear').onclick=()=>{stopLive();liveShots=[];$('liveShots').replaceChildren();$('liveUse').hidden=true;$('liveStatus').textContent='Captures cleared.';};
 $('liveUse').onclick=()=>{if(!liveShots.length||busy)return;stopLive();photoRevision++;img=liveShots[0];lastPose=null;marks=[];marking=false;$('scanResults').replaceChildren();$('calStatus').textContent='';canvas.width=img.width;canvas.height=img.height;ctx.drawImage(img,0,0);canvas.hidden=false;$('analyze').disabled=false;$('analyze').click();};
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stopLive();});window.addEventListener('pagehide',stopLive);
+let dayData=read('fitvyonDays',{});if(!dayData||typeof dayData!=='object'||Array.isArray(dayData))dayData={};
+function localDay(d=new Date()){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+$('dayDate').value=localDay();
+function dayRecord(){const key=$('dayDate').value||localDay();return dayData[key]??{tasks:[],water:[],notes:''};}
+function saveDay(d){const key=$('dayDate').value||localDay();const next={...dayData,[key]:d};if(store('fitvyonDays',next)){dayData=next;renderDay();return true;}return false;}
+function renderDay(){const d=dayRecord(),out=$('dayTasks');out.replaceChildren();const done=d.tasks.filter(t=>t.done).length;$('dayScore').textContent=done+' / '+d.tasks.length+' completed';$('dayProgress').max=Math.max(1,d.tasks.length);$('dayProgress').value=done;$('dayWater').textContent=d.water.reduce((a,b)=>a+b,0)+' mL';$('dayNotes').value=d.notes;let total=0,complete=0;const end=new Date(($('dayDate').value||localDay())+'T12:00:00');for(let i=0;i<7;i++){const date=new Date(end);date.setDate(date.getDate()-i);const tasks=dayData[localDay(date)]?.tasks||[];total+=tasks.length;complete+=tasks.filter(t=>t.done).length;}$('weekScore').textContent='7-day activity completion: '+complete+' / '+total;if(!d.tasks.length)out.textContent='Add activities or import your coach schedule.';d.tasks.map((t,i)=>({t,i})).sort((a,b)=>a.t.time.localeCompare(b.t.time)).forEach(({t,i})=>{const row=document.createElement('div');row.style.cssText='display:flex;align-items:center;gap:8px;border-bottom:1px solid #53616a;padding:8px 0';const check=document.createElement('input');check.type='checkbox';check.checked=t.done;check.style.width='24px';check.setAttribute('aria-label','Complete '+t.name);check.onchange=()=>{const n=dayRecord();n.tasks[i].done=check.checked;saveDay(n);};const label=document.createElement('span');label.style.flex='1';label.textContent=scheduleClock(scheduleMinutes(t.time))+' · '+t.name;if(t.done)label.style.textDecoration='line-through';const del=document.createElement('button');del.type='button';del.textContent='×';del.style.width='40px';del.setAttribute('aria-label','Remove '+t.name);del.onclick=()=>{const n=dayRecord();n.tasks.splice(i,1);saveDay(n);};row.append(check,label,del);out.append(row);});}
+$('dayDate').onchange=renderDay;
+$('dayAdd').onsubmit=e=>{e.preventDefault();const d=dayRecord();d.tasks.push({name:$('dayName').value.trim(),time:$('dayTime').value,done:false});if(saveDay(d))$('dayName').value='';};
+function addWater(n){const d=dayRecord();d.water.push(n);saveDay(d);}
+$('dayCup').onclick=()=>addWater(250);$('dayBottle').onclick=()=>addWater(500);$('dayWaterForm').onsubmit=e=>{e.preventDefault();addWater(Number($('dayAmount').value));$('dayAmount').value='';};$('dayUndo').onclick=()=>{const d=dayRecord();d.water.pop();saveDay(d);};
+$('daySaveNotes').onclick=()=>{const d=dayRecord();d.notes=$('dayNotes').value;if(saveDay(d))$('dayMessage').textContent='Notes saved.';};
+$('dayImport').onclick=()=>{const s=read('fitvyonSchedule',null);if(!s){go('coach');$('scheduleForm').scrollIntoView();return;}const w=scheduleMinutes(s.wake),awake=1440-s.hours*60;const events=[[w,'Wake up'],[w+60,'Breakfast'],[w+Math.round(awake*.36),'Lunch'],[w+Math.round(awake*.57),'Snack if hungry'],[w+Math.round(awake*.76),'Dinner'],[w+awake-45,'Wind down'],[w+awake,'Bedtime']];if(s.train)events.push([scheduleMinutes(s.train),'Workout / sports']);const d=dayRecord();for(const [m,name] of events){const n=((m%1440)+1440)%1440,time=String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');if(!d.tasks.some(t=>t.name===name&&t.time===time))d.tasks.push({name,time,done:false});}saveDay(d);};
+renderDay();
 render();
 </script>
 </body>
