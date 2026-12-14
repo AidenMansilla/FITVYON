@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>FITVYON V7</title>
+<title>FITVYON V8</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#0b1014;color:#f5f7f8;font:16px system-ui;padding:24px 18px 110px}
@@ -30,7 +30,7 @@ button:disabled{opacity:.5}
 <body>
 <main>
 <h1>FIT<em>VYON</em></h1>
-<small>SCAN. TRACK. TRANSFORM. · V7</small>
+<small>SCAN. TRACK. TRANSFORM. · V8</small>
 
 <section id="home">
 <h2 id="welcome">Welcome to FITVYON</h2>
@@ -162,12 +162,20 @@ button:disabled{opacity:.5}
 </section>
 </main>
 
+<section id="supplements" hidden>
+<h2>Supplements &amp; Health</h2><article><p>Evidence-informed education, not prescriptions. A body scan cannot diagnose deficiencies or establish supplement needs.</p>
+<label>Age group<select id="suppAge"><option value="unknown">Under 18 / not specified</option><option value="adult">18 or older</option></select></label>
+<label>Goal<select id="suppGoal"><option value="general">General health</option><option value="strength">Strength and muscle</option><option value="sport">Sports performance</option></select></label>
+<label>Diet<select id="suppDiet"><option value="mixed">Mixed diet</option><option value="plant">Vegan / mostly plant-based</option></select></label>
+<label>Health considerations<select id="suppHealth"><option value="unknown">Not sure / prefer not to say</option><option value="yes">Medication, medical condition, pregnancy or breastfeeding</option><option value="no">None known</option></select></label>
+<button id="suppReview">Review supplement information</button><div id="suppOutput" aria-live="polite"></div></article>
+<article><h3>Quality and safety</h3><p>Look for independent testing such as NSF Certified for Sport, USP Verified or Informed Sport. Certification is product-specific and does not prove effectiveness. Avoid fat burners, proprietary stimulant blends and unverified products.</p><p><a style="color:#8cf54a" href="https://ods.od.nih.gov/factsheets/list-all/" target="_blank" rel="noopener noreferrer">NIH supplement fact sheets</a> · <a style="color:#8cf54a" href="https://www.nsfsport.com/" target="_blank" rel="noopener noreferrer">NSF Certified for Sport</a></p></article></section>
 <nav>
 <button onclick="go('home')">Home</button>
 <button onclick="go('scan')">Scan</button>
 <button onclick="go('progress')">Progress</button>
 <button onclick="go('coach')">Coach</button>
-<button onclick="go('profile')">Profile</button>
+<button onclick="go('supplements')">Supps</button><button onclick="go('profile')">Profile</button>
 </nav>
 
 <script>
@@ -196,7 +204,7 @@ return false;
 }
 
 function go(id){
-for(const p of ['home','scan','progress','coach','profile']){
+for(const p of ['home','scan','progress','coach','supplements','profile']){
 $(p).hidden=p!==id;
 }
 render();
@@ -635,6 +643,18 @@ $('scheduleForm').onsubmit=e=>{e.preventDefault();buildSchedule(true);};
 const savedSchedule=read('fitvyonSchedule',null);
 if(savedSchedule){$('scheduleAge').value=savedSchedule.age;$('wakeTime').value=savedSchedule.wake;$('trainingTime').value=savedSchedule.train;$('sleepHours').value=String(savedSchedule.hours);buildSchedule(false);}
 $('deleteSchedule').onclick=()=>{if(store('fitvyonSchedule',null))$('scheduleOutput').replaceChildren();};
+$('suppReview').onclick=()=>{
+const out=$('suppOutput');out.replaceChildren();
+const add=(title,body)=>{const a=document.createElement('article'),h=document.createElement('h3'),p=document.createElement('p');h.textContent=title;p.textContent=body;a.append(h,p);out.append(a);};
+if($('suppAge').value!=='adult'){add('Food first','For teens and people of unknown age, focus on balanced meals, hydration, sleep and training. Discuss any supplements with a healthcare professional and a trusted adult if appropriate.');return;}
+const r=records[0];if(r)add('Latest scan context','Height: '+(r.height??'not recorded')+' in; scale weight: '+(r.weight??'not recorded')+' lb; estimated body fat: '+(r.fat==null?'not recorded':r.fat+'%')+'. These values do not determine supplement needs.');
+if($('suppHealth').value!=='no'){add('Check with a clinician or pharmacist','Medical conditions and medicines can change supplement safety. Get individualized advice before starting a supplement.');return;}
+if($('suppGoal').value!=='general'){add('Creatine monohydrate','Evidence supports repeated high-intensity exercise and strength training in healthy adults. Common studied maintenance intake is 3–5 g/day; not essential. Can increase water weight and cause stomach discomfort. Discuss kidney concerns with a clinician.');add('Protein powder','A convenient food supplement when dietary protein is insufficient. Whey, soy or other protein options can help meet needs; whole foods work too. Check allergies and labels.');}
+if($('suppDiet').value==='plant')add('Vitamin B12','People eating vegan diets need a reliable B12 source from fortified foods or supplements. Discuss an appropriate regimen with a clinician or dietitian.');
+add('Vitamin D','May be useful when intake or vitamin D status is low. A scan cannot determine this. Avoid high-dose use without professional advice.');
+add('Omega-3','Fish or algae sources can provide omega-3 fats. Supplements are optional; discuss medication interactions and individual needs.');
+add('Iron','Do not take iron based on body measurements or fatigue alone. Testing and professional advice can establish whether it is needed.');
+};
 render();
 </script>
 </body>
