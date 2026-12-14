@@ -33,7 +33,7 @@ button:disabled{opacity:.5}
 <small>SCAN. TRACK. TRANSFORM.</small>
 
 <section id="home"><button type="button" onclick="go('membership')">Explore FITVYON memberships</button>
-<h2 id="welcome">Welcome to FITVYON</h2>
+<p id="todayDate"></p><h2 id="welcome">Welcome to FITVYON</h2><article><h3>Today at a glance</h3><div class="metrics"><article><small>Calories target</small><strong id="todayCalories">—</strong></article><article><small>Protein target</small><strong id="todayProtein">—</strong></article><article><small>Water today</small><strong id="todayWater">0 mL</strong></article></div><p id="todayGoal"></p><button id="todayWaterAdd">+250 mL water</button><button id="todayPlan">My fitness plan</button></article><article><h3>Today's routine</h3><p id="todayDone"></p><progress id="todayProgress" max="1" value="0" style="width:100%;accent-color:#8cf54a"></progress><div id="todayTasks"></div><button id="todaySchedule">Manage today's schedule</button></article><article><h3>Weekly progress check</h3><p id="todayScan"></p><button onclick="go('scan')">Open body scanner</button><small>Weekly check-ins are optional. Focus on strength, energy and consistency.</small></article>
 <article class="hero">
 <svg viewBox="0 0 240 180" width="100%" height="180" fill="none" stroke="#8cf54a" stroke-width="2">
 <path d="M45 35V10H70 M170 10H195V35 M45 145V170H70 M170 170H195V145"/>
@@ -254,7 +254,7 @@ let advice={
 };
 
 $('advice').textContent=advice[profile.goal]||'Choose a fitness goal in your Profile.';
-drawChart();
+drawChart();renderToday();
 }
 
 function drawChart(){
@@ -350,7 +350,7 @@ render();
 $('reset').onclick=()=>{
 if(confirm('Delete all FITVYON data?')){
 localStorage.removeItem('fitvyon');
-localStorage.removeItem('fitvyonProfile');
+localStorage.removeItem('fitvyonProfile');localStorage.removeItem('fitvyonDailyTargets');
 localStorage.removeItem('fitvyonSchedule');localStorage.removeItem('fitvyonDays');dayData={};
 location.reload();
 }
@@ -569,7 +569,7 @@ $('useScan').onclick=()=>{const r=records[0];if(!r){$('planOutput').textContent=
 $('planForm').onsubmit=e=>{
 e.preventDefault();const out=$('planOutput');out.replaceChildren();
 const add=(tag,s)=>{const el=document.createElement(tag);el.textContent=s;out.append(el);};
-const age=+$('agePlan').value,cm=+$('heightPlan').value*2.54,kg=+$('weightPlan').value*.45359237,goal=$('goalPlan').value;
+localStorage.removeItem('fitvyonDailyTargets');renderToday();const age=+$('agePlan').value,cm=+$('heightPlan').value*2.54,kg=+$('weightPlan').value*.45359237,goal=$('goalPlan').value;
 const bmi=kg/(cm/100)**2;
 if($('specialPlan').checked||(bmi<18.5&&goal==='lose')){add('p','A personalized calorie target is not appropriate here. Consult a registered dietitian or clinician for guidance.');return;}
 add('h3','Your body report');add('p','Height: '+(cm/2.54).toFixed(1)+' in · Weight: '+(kg/.45359237).toFixed(1)+' lb · Age: '+age);add('p','BMI: '+bmi.toFixed(1)+' (screening measure, not body fat or fitness).');if(scanSummary.span!=null)add('p','Scan wingspan estimate: '+scanSummary.span.toFixed(1)+' in');if(scanSummary.fat!=null)add('p','Waist-based body fat estimate: '+scanSummary.fat.toFixed(1)+'%');if(bmi<18.5){add('p','Your BMI is below the usual adult reference range. Consult a clinician or dietitian before pursuing a body-change plan.');return;}
@@ -579,7 +579,7 @@ const delta=goal==='muscle'?200:goal==='lose'? -Math.min(300,maintenance*.1):0;
 const kcal=Math.round(Math.max(bmr,maintenance+delta)/50)*50;
 const protein=Math.round(Math.min(kg*1.6,kcal*.3/4));
 const fat=Math.round(kcal*.28/9);
-const carbs=Math.round((kcal-protein*4-fat*9)/4);
+const carbs=Math.round((kcal-protein*4-fat*9)/4);store('fitvyonDailyTargets',{kcal,protein,carbs,fat});renderToday();
 add('h3','Daily nutrition targets');add('h2',kcal+' kcal/day');
 add('p',protein+' g protein · '+carbs+' g carbohydrates · '+fat+' g fat');
 add('p','Estimated maintenance: '+Math.round(maintenance)+' kcal/day. Mifflin–St Jeor equation with activity multiplier. Reassess after 2–4 weeks using energy, performance and weight trends.');
@@ -704,7 +704,7 @@ let dayData=read('fitvyonDays',{});if(!dayData||typeof dayData!=='object'||Array
 function localDay(d=new Date()){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
 $('dayDate').value=localDay();
 function dayRecord(){const key=$('dayDate').value||localDay();return dayData[key]??{tasks:[],water:[],notes:''};}
-function saveDay(d){const key=$('dayDate').value||localDay();const next={...dayData,[key]:d};if(store('fitvyonDays',next)){dayData=next;renderDay();return true;}return false;}
+function saveDay(d){const key=$('dayDate').value||localDay();const next={...dayData,[key]:d};if(store('fitvyonDays',next)){dayData=next;renderDay();renderToday();return true;}return false;}
 function renderDay(){const d=dayRecord(),out=$('dayTasks');out.replaceChildren();const done=d.tasks.filter(t=>t.done).length;$('dayScore').textContent=done+' / '+d.tasks.length+' completed';$('dayProgress').max=Math.max(1,d.tasks.length);$('dayProgress').value=done;$('dayWater').textContent=d.water.reduce((a,b)=>a+b,0)+' mL';$('dayNotes').value=d.notes;let total=0,complete=0;const end=new Date(($('dayDate').value||localDay())+'T12:00:00');for(let i=0;i<7;i++){const date=new Date(end);date.setDate(date.getDate()-i);const tasks=dayData[localDay(date)]?.tasks||[];total+=tasks.length;complete+=tasks.filter(t=>t.done).length;}$('weekScore').textContent='7-day activity completion: '+complete+' / '+total;if(!d.tasks.length)out.textContent='Add activities or import your coach schedule.';d.tasks.map((t,i)=>({t,i})).sort((a,b)=>a.t.time.localeCompare(b.t.time)).forEach(({t,i})=>{const row=document.createElement('div');row.style.cssText='display:flex;align-items:center;gap:8px;border-bottom:1px solid #53616a;padding:8px 0';const check=document.createElement('input');check.type='checkbox';check.checked=t.done;check.style.width='24px';check.setAttribute('aria-label','Complete '+t.name);check.onchange=()=>{const n=dayRecord();n.tasks[i].done=check.checked;saveDay(n);};const label=document.createElement('span');label.style.flex='1';label.textContent=scheduleClock(scheduleMinutes(t.time))+' · '+t.name;if(t.done)label.style.textDecoration='line-through';const del=document.createElement('button');del.type='button';del.textContent='×';del.style.width='40px';del.setAttribute('aria-label','Remove '+t.name);del.onclick=()=>{const n=dayRecord();n.tasks.splice(i,1);saveDay(n);};row.append(check,label,del);out.append(row);});}
 $('dayDate').onchange=renderDay;
 $('dayAdd').onsubmit=e=>{e.preventDefault();const d=dayRecord();d.tasks.push({name:$('dayName').value.trim(),time:$('dayTime').value,done:false});if(saveDay(d))$('dayName').value='';};
@@ -713,6 +713,10 @@ $('dayCup').onclick=()=>addWater(250);$('dayBottle').onclick=()=>addWater(500);$
 $('daySaveNotes').onclick=()=>{const d=dayRecord();d.notes=$('dayNotes').value;if(saveDay(d))$('dayMessage').textContent='Notes saved.';};
 $('dayImport').onclick=()=>{const s=read('fitvyonSchedule',null);if(!s){go('coach');$('scheduleForm').scrollIntoView();return;}const w=scheduleMinutes(s.wake),awake=1440-s.hours*60;const events=[[w,'Wake up'],[w+60,'Breakfast'],[w+Math.round(awake*.36),'Lunch'],[w+Math.round(awake*.57),'Snack if hungry'],[w+Math.round(awake*.76),'Dinner'],[w+awake-45,'Wind down'],[w+awake,'Bedtime']];if(s.train)events.push([scheduleMinutes(s.train),'Workout / sports']);const d=dayRecord();for(const [m,name] of events){const n=((m%1440)+1440)%1440,time=String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');if(!d.tasks.some(t=>t.name===name&&t.time===time))d.tasks.push({name,time,done:false});}saveDay(d);};
 $('billingPeriod').onchange=()=>{const period=$('billingPeriod').value;document.querySelectorAll('.membership-price').forEach(el=>el.textContent=el.dataset[period]);document.querySelectorAll('.billing-unit').forEach(el=>el.textContent='/ '+period);};document.querySelectorAll('[data-plan]').forEach(el=>el.onclick=()=>{$('membershipStatus').textContent=el.dataset.plan+' selected for preview only. No payment taken; beta access is unchanged.';});
+function renderToday(){const now=new Date(),key=localDay(now),d=dayData[key]??{tasks:[],water:[],notes:''},targets=read('fitvyonDailyTargets',null);$('todayDate').textContent=now.toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'});$('todayGoal').textContent=(profile.goal?'Your focus: '+profile.goal+'. ':'')+(targets?'Estimated nutrition targets from your plan.':'Create an adult fitness plan to see nutrition estimates.');$('todayCalories').textContent=targets?targets.kcal+' kcal':'—';$('todayProtein').textContent=targets?targets.protein+' g':'—';$('todayWater').textContent=d.water.reduce((a,b)=>a+b,0)+' mL';const done=d.tasks.filter(t=>t.done).length;$('todayDone').textContent=done+' / '+d.tasks.length+' activities complete';$('todayProgress').max=Math.max(1,d.tasks.length);$('todayProgress').value=done;const out=$('todayTasks');out.replaceChildren();if(!d.tasks.length)out.textContent='Add activities or import your coach schedule.';for(const {t,i} of d.tasks.map((t,i)=>({t,i})).sort((a,b)=>a.t.time.localeCompare(b.t.time))){const row=document.createElement('label');row.style.cssText='display:flex;align-items:center;gap:10px;padding:10px 0';const c=document.createElement('input');c.type='checkbox';c.style.width='24px';c.checked=t.done;const label=document.createElement('span');label.textContent=t.time+' · '+t.name;if(t.done)label.style.textDecoration='line-through';c.onchange=()=>{const fresh=dayData[key]??d;const next={...dayData,[key]:{...fresh,tasks:fresh.tasks.map((v,j)=>j===i?{...v,done:c.checked}:v)}};if(store('fitvyonDays',next))dayData=next;renderToday();};row.append(c,label);out.append(row);}$('todayScan').textContent=records.length?'Last saved measurement: '+records[0].date:'No saved measurements yet.';}
+$('todayWaterAdd').onclick=()=>{const key=localDay(),d=dayData[key]??{tasks:[],water:[],notes:''};const next={...dayData,[key]:{...d,water:[...d.water,250]}};if(store('fitvyonDays',next))dayData=next;renderToday();};
+$('todayPlan').onclick=()=>{go('coach');$('planForm').scrollIntoView({block:'start'});};
+$('todaySchedule').onclick=()=>{$('dayDate').value=localDay();go('schedule');};
 renderDay();
 render();
 </script>
