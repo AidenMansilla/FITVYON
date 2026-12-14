@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>FITVYON V5</title>
+<title>FITVYON V6</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#0b1014;color:#f5f7f8;font:16px system-ui;padding:24px 18px 110px}
@@ -30,7 +30,7 @@ button:disabled{opacity:.5}
 <body>
 <main>
 <h1>FIT<em>VYON</em></h1>
-<small>SCAN. TRACK. TRANSFORM. · V5</small>
+<small>SCAN. TRACK. TRANSFORM. · V6</small>
 
 <section id="home">
 <h2 id="welcome">Welcome to FITVYON</h2>
@@ -110,6 +110,10 @@ button:disabled{opacity:.5}
 
 <section id="coach" hidden>
 <h2>Fitness Coach</h2>
+<article class="hero"><h2>Ask FITVYON</h2><p>Search our built-in fitness guidance. Live AI chat is not connected yet.</p>
+<form id="askForm"><label>Age group<select id="askAge"><option value="teen">13–17 / general guidance</option><option value="adult">18+</option></select></label><label for="askQuery">What would you like to know?</label><input id="askQuery" type="search" maxlength="500" placeholder="Ask about fitness, food or recovery..." required><button>Ask FITVYON</button></form>
+<div id="askAnswer" role="status" aria-live="polite"></div>
+<small>General educational guidance, not medical advice. Questions stay in this browser.</small></article>
 <article id="advice"></article>
 <article><h2>Your personalized plan</h2><p>For adults 18+. Confirm measured height and weight. Estimates are starting points, not medical prescriptions.</p>
 <form id="planForm">
@@ -595,6 +599,21 @@ add('p','Saturday — Easy cardio or recreational activity. Sunday — Rest.');
 add('small','Warm up for 5–10 minutes, use controlled technique, keep 2–3 reps in reserve, and stop painful exercises. For injuries or medical restrictions, obtain clearance and adapt the plan.');
 };
 $('lockIn').onclick=()=>{$('lockResult').textContent='Your '+$('milestone').value+' commitment: complete your planned workouts, eat balanced meals near your targets, sleep consistently and review progress weekly. Focus on strength, energy and sustainable habits.';};
+$('askForm').onsubmit=e=>{
+e.preventDefault();
+const q=$('askQuery').value.toLowerCase(),teen=$('askAge').value==='teen';
+let a;
+if(/suicid|self.harm|purge|starv|faint|chest pain|can.t breathe/.test(q))a='Please seek help from a trusted person and a qualified healthcare professional. For immediate danger, contact emergency services.';
+else if(/injur|pain|surgery|medicat|diagnos|dizz/.test(q))a='Do not train through pain or concerning symptoms. A qualified healthcare professional can assess your situation and advise on safe activity.';
+else if(teen&&/calori|deficit|bulk|cutting|weight|fat|skinny|abs|jawline|diet/.test(q))a='While growing, focus on regular balanced meals, enough energy for school and sports, enjoyable movement and recovery. Avoid restrictive diets or appearance-based targets. A trusted adult and pediatric clinician or dietitian can help with individual concerns.';
+else if(/sleep|recover|rest|sore/.test(q))a=teen?'Aim for 8–10 hours of sleep, regular meals and recovery between hard sessions.':'Aim for 7–9 hours of sleep, regular meals and recovery between hard sessions.';
+else if(/stamina|cardio|endurance|running/.test(q))a='Build endurance gradually with enjoyable walking, cycling, running or sports. Start at a comfortable pace and increase duration as recovery allows.';
+else if(/workout|exercise|gym|muscle|strength|home/.test(q))a=teen?'Try supervised, technique-focused strength training, sports and enjoyable movement. Start with comfortable bodyweight exercises and avoid maximal lifts without qualified supervision.':'Start with two or three full-body strength sessions weekly, including a squat, push, pull and hip hinge. Progress gradually and allow recovery. Use the personalized plan below for more detail.';
+else if(/eat|food|meal|protein|nutrition|water|hydrat/.test(q))a='Choose regular balanced meals with protein, carbohydrates, vegetables or fruit and healthy fats. After exercise, a meal or snack with protein and carbohydrates plus water can support recovery.';
+else if(/calori|deficit|bulk|weight|fat|diet/.test(q))a='For adults, calorie needs depend on confirmed measurements, age, activity and goals. Use the planner below for a moderate starting estimate. Avoid extreme restriction or rapid weight changes.';
+else a='I do not have a reliable built-in answer to that question. Try asking about balanced meals, strength training, stamina, hydration or sleep. Live AI chat is not connected.';
+$('askAnswer').textContent=a;
+};
 render();
 </script>
 </body>
