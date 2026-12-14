@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>FITVYON V3</title>
+<title>FITVYON V4</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#0b1014;color:#f5f7f8;font:16px system-ui;padding:24px 18px 110px}
@@ -30,7 +30,7 @@ button:disabled{opacity:.5}
 <body>
 <main>
 <h1>FIT<em>VYON</em></h1>
-<small>SCAN. TRACK. TRANSFORM. · V3</small>
+<small>SCAN. TRACK. TRANSFORM. · V4</small>
 
 <section id="home">
 <h2 id="welcome">Welcome to FITVYON</h2>
@@ -111,6 +111,22 @@ button:disabled{opacity:.5}
 <section id="coach" hidden>
 <h2>Fitness Coach</h2>
 <article id="advice"></article>
+<article><h2>Your personalized plan</h2><p>For adults 18+. Confirm measured height and weight. Estimates are starting points, not medical prescriptions.</p>
+<form id="planForm">
+<label>Age<input id="agePlan" type="number" min="18" max="100" required></label>
+<label>Metabolic equation<select id="sexPlan"><option value="5">Male reference</option><option value="-161">Female reference</option></select></label>
+<label>Height (inches)<input id="heightPlan" type="number" min="48" max="90" step=".1" required></label>
+<label>Weight (lbs)<input id="weightPlan" type="number" min="70" max="700" step=".1" required></label>
+<button type="button" id="useScan">Use latest saved measurements</button>
+<label>Activity<select id="activityPlan"><option value="1.2">Mostly seated</option><option value="1.375">Light activity</option><option value="1.55">Moderate activity</option><option value="1.725">Very active</option></select></label>
+<label>Goal<select id="goalPlan"><option value="maintain">Get fitter / maintain</option><option value="muscle">Build muscle</option><option value="lose">Gradual fat loss</option></select></label>
+<label>Training experience<select id="levelPlan"><option value="beginner">Beginner</option><option value="experienced">Experienced</option></select></label>
+<label>Equipment<select id="equipmentPlan"><option value="home">Home / bodyweight</option><option value="gym">Gym</option></select></label>
+<label>Food preference<select id="foodPlan"><option value="mixed">Mixed diet</option><option value="vegetarian">Vegetarian</option></select></label>
+<label><input style="width:auto" type="checkbox" id="specialPlan"> Pregnant, breastfeeding, managing an eating disorder or a condition requiring a prescribed diet</label>
+<button>Generate my fitness plan</button></form>
+<div id="planOutput" aria-live="polite"></div></article>
+<article class="hero"><h2>LOCK IN TODAY</h2><p>Build your future through consistent training, nutrition and recovery.</p><label>Choose a milestone<select id="milestone"><option>4 weeks</option><option>8 weeks</option><option>12 weeks</option></select></label><button id="lockIn">Create my milestone</button><p id="lockResult"></p><small>Photorealistic AI transformation previews require a separate image-generation service and explicit photo consent. Not available in this version. No predicted appearance is guaranteed.</small></article>
 <article>
 <h3>Nutrition</h3>
 <p>Eat balanced meals containing protein, carbohydrates, healthy fats and vegetables.</p>
@@ -526,6 +542,42 @@ $('file').disabled=false;
 }
 };
 
+$('useScan').onclick=()=>{const r=records[0];if(!r){$('planOutput').textContent='Save measurements in Scan first.';return;}$('heightPlan').value=r.height;$('weightPlan').value=r.weight;};
+$('planForm').onsubmit=e=>{
+e.preventDefault();const out=$('planOutput');out.replaceChildren();
+const add=(tag,s)=>{const el=document.createElement(tag);el.textContent=s;out.append(el);};
+const age=+$('agePlan').value,cm=+$('heightPlan').value*2.54,kg=+$('weightPlan').value*.45359237,goal=$('goalPlan').value;
+const bmi=kg/(cm/100)**2;
+if($('specialPlan').checked||bmi<18.5){add('p','A personalized calorie target is not appropriate here. Consult a registered dietitian or clinician for guidance.');return;}
+const bmr=10*kg+6.25*cm-5*age+Number($('sexPlan').value);
+const maintenance=bmr*Number($('activityPlan').value);
+const delta=goal==='muscle'?200:goal==='lose'? -Math.min(300,maintenance*.1):0;
+const kcal=Math.round(Math.max(bmr,maintenance+delta)/50)*50;
+const protein=Math.round(Math.min(kg*1.6,kcal*.3/4));
+const fat=Math.round(kcal*.28/9);
+const carbs=Math.round((kcal-protein*4-fat*9)/4);
+add('h3','Daily nutrition targets');add('h2',kcal+' kcal/day');
+add('p',protein+' g protein · '+carbs+' g carbohydrates · '+fat+' g fat');
+add('p','Estimated maintenance: '+Math.round(maintenance)+' kcal/day. Mifflin–St Jeor equation with activity multiplier. Reassess after 2–4 weeks using energy, performance and weight trends.');
+const veg=$('foodPlan').value==='vegetarian';
+const meals=[['Breakfast',.25,'Greek yogurt, oats, berries and nuts'],['Lunch',.30,veg?'Tofu, rice, vegetables and olive oil':'Chicken, rice, vegetables and olive oil'],['Snack',.15,'Greek yogurt, fruit and nut butter'],['Dinner',.30,veg?'Lentils, quinoa and vegetables':'Salmon, potatoes and vegetables']];
+add('h3','Daily meal plan');
+let allocated=0;meals.forEach(([name,fraction,food],i)=>{const target=i===3?kcal-allocated:Math.round(kcal*fraction);allocated+=target;add('p',name+' · '+target+' kcal target — '+food+'. Adjust weighed portions using package nutrition labels to reach this target.');});
+add('small','Meal ideas are not portion-calculated recipes. Check allergies and dietary needs.');
+const gym=$('equipmentPlan').value==='gym',advanced=$('levelPlan').value==='experienced';
+add('h3','Weekly workout plan');
+const a=gym?'Leg press, chest press, seated row, Romanian deadlift, plank':'Chair squats, incline push-ups, backpack rows, glute bridges, dead bugs';
+const b=gym?'Goblet squat, lat pulldown, dumbbell shoulder press, hamstring curl, side plank':'Supported split squats, wall push-ups, backpack rows, hip hinges, side plank';
+const sets=advanced?'3 sets of 8–12 reps':'2 sets of 8–12 reps';
+add('p','Monday — Full body A: '+a+'. '+sets+'.');
+add('p','Tuesday — 20–30 minutes comfortable cardio.');
+add('p','Wednesday — Full body B: '+b+'. '+sets+'.');
+add('p','Thursday — Rest or gentle mobility.');
+add('p','Friday — Full body A: '+a+'. '+sets+'. Alternate A/B each week.');
+add('p','Saturday — Easy cardio or recreational activity. Sunday — Rest.');
+add('small','Warm up for 5–10 minutes, use controlled technique, keep 2–3 reps in reserve, and stop painful exercises. For injuries or medical restrictions, obtain clearance and adapt the plan.');
+};
+$('lockIn').onclick=()=>{$('lockResult').textContent='Your '+$('milestone').value+' commitment: complete your planned workouts, eat balanced meals near your targets, sleep consistently and review progress weekly. Focus on strength, energy and sustainable habits.';};
 render();
 </script>
 </body>
