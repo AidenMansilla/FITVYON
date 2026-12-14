@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FITVYON</title>
+<style>
+*{box-sizing:border-box}
+body{background:#101418;color:white;font-family:Arial,sans-serif;margin:0;padding:22px 20px 100px}
+h1{font-size:38px;font-style:italic;margin-bottom:5px}
+span{color:#8cf54a}
+p{color:#aeb8c2;line-height:1.5}
+section{background:#1d252c;padding:20px;border-radius:18px;margin:18px 0}
+button{background:#8cf54a;color:#101418;border:0;border-radius:12px;padding:15px;font-size:16px;font-weight:bold;width:100%;margin-top:10px}
+input{width:100%;padding:14px;margin:10px 0;background:#101418;color:white;border:1px solid #46525c;border-radius:10px;font-size:16px}
+nav{position:fixed;bottom:0;left:0;right:0;background:#1d252c;display:flex;padding:10px}
+nav button{background:transparent;color:#8cf54a;font-size:14px}
+img{width:100%;border-radius:15px}
+small{color:#aeb8c2}
+</style>
+</head>
+<body>
+<h1>FIT<span>VYON</span></h1>
+<p>SCAN. TRACK. TRANSFORM.</p>
+
+<div id="home">
+<h2>Welcome to FITVYON</h2>
+<p>Your personal fitness journey.</p>
+<section>
+<h2>Body Scanner</h2>
+<p>Capture your physique and track your progress.</p>
+<button onclick="show('scan')">Start Body Scan</button>
+</section>
+<section>
+<h2>Body Overview</h2>
+<p id="overview">No measurements recorded yet.</p>
+</section>
+</div>
+
+<div id="scan" hidden>
+<h2>Body Scan</h2>
+<section>
+<p>Take or upload a full-body photo.</p>
+<input type="file" accept="image/*" capture="environment" onchange="photo(this)">
+<img id="preview" hidden alt="Body photo preview">
+<p>Automatic AI analysis is coming in a future version. Enter your measurements below.</p>
+<form onsubmit="save(event)">
+<label>Height (inches)</label>
+<input id="height" type="number" min="1" max="110" step="0.1" required>
+<label>Weight (lbs)</label>
+<input id="weight" type="number" min="1" max="1500" step="0.1" required>
+<label>Body Fat (%) — optional</label>
+<input id="fat" type="number" min="0" max="100" step="0.1">
+<button type="submit">Save Measurements</button>
+</form>
+</section>
+</div>
+
+<div id="progress" hidden>
+<h2>Your Progress</h2>
+<section id="history"></section>
+<button onclick="clearData()">Delete Saved Measurements</button>
+</div>
+
+<div id="coach" hidden>
+<h2>Fitness Coach</h2>
+<section>
+<h3>Build Muscle</h3>
+<p>Strength training, balanced nutrition and recovery.</p>
+<h3>Improve Fitness</h3>
+<p>Combine resistance training with regular cardiovascular exercise.</p>
+<h3>Nutrition</h3>
+<p>Eat balanced meals with protein, carbohydrates, healthy fats and vegetables.</p>
+</section>
+</div>
+
+<nav>
+<button onclick="show('home')">Home</button>
+<button onclick="show('scan')">Scan</button>
+<button onclick="show('progress')">Progress</button>
+<button onclick="show('coach')">Coach</button>
+</nav>
+
+<script>
+let records=[];
+try{
+records=JSON.parse(localStorage.getItem('fitvyon')||'[]');
+}catch(e){records=[]}
+let photoURL;
+function show(page){
+['home','scan','progress','coach'].forEach(id=>{
+document.getElementById(id).hidden=id!==page;
+});
+window.scrollTo(0,0);
+}
+function photo(input){
+if(!input.files.length)return;
+if(photoURL)URL.revokeObjectURL(photoURL);
+photoURL=URL.createObjectURL(input.files[0]);
+let img=document.getElementById('preview');
+img.src=photoURL;
+img.hidden=false;
+}
+function save(event){
+event.preventDefault();
+let h=Number(document.getElementById('height').value);
+let w=Number(document.getElementById('weight').value);
+let f=document.getElementById('fat').value;
+records.unshift({
+date:new Date().toLocaleDateString(),
+height:h,weight:w,
+fat:f===''?null:Number(f)
+});
+try{
+localStorage.setItem('fitvyon',JSON.stringify(records));
+}catch(e){alert('Device storage unavailable.')}
+render();
+show('progress');
+}
+function describe(r){
+return r.height+' inches | '+r.weight+' lbs | '+(r.fat===null?'Body fat not entered':r.fat+'% body fat');
+}
+function render(){
+document.getElementById('overview').textContent=records.length?describe(records[0]):'No measurements recorded yet.';
+let history=document.getElementById('history');
+history.replaceChildren();
+if(!records.length)history.textContent='No progress recorded yet.';
+records.forEach(r=>{
+let p=document.createElement('p');
+p.textContent=r.date+' — '+describe(r);
+history.appendChild(p);
+});
+}
+function clearData(){
+if(confirm('Delete all saved measurements?')){
+localStorage.removeItem('fitvyon');
+records=[];
+render();
+}
+}
+render();
+</script>
+</body>
+</html>
