@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>FITVYON</title>
+<title>FITVYON V2</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#0b1014;color:#f5f7f8;font:16px system-ui;padding:24px 18px 110px}
@@ -68,7 +68,7 @@ button:disabled{opacity:.5}
 <div id="scanResults" aria-live="polite"></div><button type="button" id="scanToPlan">Continue to my personalized plan</button>
 <label>Scale weight (lbs, optional)<input id="scaleWeight" type="number" min="1" max="1500" step=".1"></label>
 <label>Waist circumference (inches, optional)<input id="waist" type="number" min="1" max="150" step=".1"></label>
-<label>Adult body-fat formula<select id="formula"><option value="">Do not estimate</option><option value="0">Male reference formula</option><option value="1">Female reference formula</option></select></label>
+<label>Adult body-fat formula (18+ only)<select id="formula"><option value="">Do not estimate</option><option value="0">Male reference formula</option><option value="1">Female reference formula</option></select></label>
 <button id="calculate" type="button">Calculate scan measurements</button>
 <h3>Facial structure scan</h3><p>Take a close-up, straight-on face photo with a neutral expression and even lighting. Full-body photos are too distant for reliable facial geometry.</p>
 <input id="faceFile" type="file" accept="image/*" capture="user"><button id="faceScan" type="button">Analyze jawline</button><p id="faceResult" role="status"></p><canvas id="faceMesh" hidden></canvas>
@@ -360,16 +360,19 @@ let img=null;
 let photoRevision=0;
 let stage='photo';
 let detector=null;
+let visionPromise=null;
+function loadVision(){if(!visionPromise)visionPromise=import("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21/vision_bundle.mjs").catch(e=>{visionPromise=null;throw e;});return visionPromise;}
 let lastPose=null, marks=[], marking=false, faceDetector=null, scanSummary={};
 $('scanToPlan').onclick=()=>{go('coach');if($('height').value)$('heightPlan').value=$('height').value;if($('weight').value)$('weightPlan').value=$('weight').value;$('planForm').scrollIntoView({block:'start'});};
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
-$('calibrate').onclick=()=>{if(!img){$('calStatus').textContent='Upload a body photo first.';return;} marks=[];marking=true;$('calStatus').textContent='Tap the first end of the reference stick.';};
+$('calibrate').onclick=()=>{if(!img){$('calStatus').textContent='Upload a body photo first.';return;} marks=[];ctx.drawImage(img,0,0,canvas.width,canvas.height);marking=true;$('calStatus').textContent='Tap the first end of the reference stick.';};
 canvasPlaceholder();
 function canvasPlaceholder(){
 $('photo').addEventListener('click',e=>{
 if(!marking)return;
 const r=$('photo').getBoundingClientRect();
 marks.push({x:(e.clientX-r.left)*$('photo').width/r.width,y:(e.clientY-r.top)*$('photo').height/r.height});
+const p=marks[marks.length-1];ctx.fillStyle='#ffcf54';ctx.beginPath();ctx.arc(p.x,p.y,6,0,Math.PI*2);ctx.fill();
 const messages=['Tap the other end of the reference stick.','Tap the top of your head.','Tap the bottom of your feet.','Calibration points recorded. Press Calculate.'];
 $('calStatus').textContent=messages[marks.length-1];
 if(marks.length===4){marking=false;calculateScan();}
@@ -389,7 +392,7 @@ if(Math.abs(p(19).y-p(11).y)<shoulder*.4&&Math.abs(p(20).y-p(12).y)<shoulder*.4&
 }
 w=Number($('scaleWeight').value)||null;
 const waist=Number($('waist').value), sex=$('formula').value;
-if(h&&waist>0&&sex!==''){const v=64-20*h/waist+12*Number(sex);if(v>0&&v<70)fat=v;}
+if(h>=48&&h<=90&&waist>0&&sex!==''){const v=64-20*h/waist+12*Number(sex);if(v>0&&v<70)fat=v;}
 scanSummary={height:h,weight:w,fat,span};
 const fmt=(v,u)=>v==null?'Not available':v.toFixed(1)+' '+u;
 $('scanResults').replaceChildren();
@@ -397,6 +400,7 @@ for(const [label,value] of [['Height (calibrated estimate)',fmt(h,'in')],['Weigh
 if(h&&h<=110)$('height').value=h.toFixed(1);
 if(w)$('weight').value=w;
 if(fat!==null)$('fat').value=fat.toFixed(1);
+else $('fat').value='';
 }
 $('calculate').onclick=calculateScan;
 $('faceScan').onclick=async()=>{
@@ -404,7 +408,7 @@ const f=$('faceFile').files[0];if(!f){$('faceResult').textContent='Choose a face
 $('faceMesh').hidden=true;$('faceScan').disabled=true;const url=URL.createObjectURL(f);
 try{
 $('faceResult').textContent='Loading facial landmark model...';
-const m=await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21/vision_bundle.mjs');
+const m=await loadVision();
 if(!faceDetector){const files=await m.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21/wasm');faceDetector=await m.FaceLandmarker.createFromOptions(files,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task',delegate:'CPU'},runningMode:'IMAGE',numFaces:1});}
 const im=new Image();await new Promise((ok,no)=>{im.onload=ok;im.onerror=no;im.src=url;});
 const p=faceDetector.detect(im).faceLandmarks[0];if(!p)throw Error('No face detected');
@@ -424,7 +428,8 @@ $('file').onchange=async()=>{
 const revision=++photoRevision;
 let f=$('file').files[0];
 if(!f)return;
-
+stopLive();
+scanSummary={};
 $('analyze').disabled=true;
 img=null;
 lastPose=null;marks=[];marking=false;$('scanResults').replaceChildren();$('calStatus').textContent='';
@@ -435,8 +440,7 @@ let url=URL.createObjectURL(f);
 
 try{
 let i=new Image();
-i.src=url;
-await new Promise((resolve,reject)=>{if(i.complete&&i.naturalWidth)resolve();else {i.onload=resolve;i.onerror=reject;}});
+await new Promise((resolve,reject)=>{i.onload=resolve;i.onerror=reject;i.src=url;});
 if(revision!==photoRevision)return;
 
 let scale=Math.min(1,1000/Math.max(i.width,i.height));
@@ -474,9 +478,7 @@ try{
 if(!detector){
 
 stage='AI library';
-const m=await import(
-'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21/vision_bundle.mjs'
-);
+const m=await loadVision();
 
 stage='WebAssembly runtime';
 const files=await m.FilesetResolver.forVisionTasks(
@@ -503,11 +505,12 @@ let pts=result.landmarks[0];
 lastPose=pts||null;
 
 if(!pts){
+$('scanResults').replaceChildren();
 $('status').textContent='No body detected. Try a clearer full-body photo.';
 return;
 }
 
-let visible=p=>p&&(p.visibility??0)>=.5;
+let visible=p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&(p.visibility??0)>=.5&&p.x>=0&&p.x<=1&&p.y>=0&&p.y<=1;
 
 ctx.strokeStyle='#8cf54a';
 ctx.fillStyle='#8cf54a';
@@ -673,15 +676,15 @@ const side=liveShots.length===1,upper=[11,12].some(i=>good(pts?.[i])),lower=[27,
 const head=pts&&[0,7,8].some(i=>good(pts[i]));const fit=pts&&head&&upper&&lower&&(side?[23,24].some(i=>good(pts[i])):[11,12,23,24,27,28].every(i=>good(pts[i])));
 x.strokeStyle='#8cf54a';x.fillStyle='#8cf54a';x.lineWidth=3;
 if(pts){for(const [a,b] of [[0,7],[0,8],[7,11],[8,12],[27,29],[29,31],[28,30],[30,32],[15,17],[15,19],[16,18],[16,20],[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28]])if(good(pts[a])&&good(pts[b])){x.beginPath();x.moveTo(pts[a].x*o.width,pts[a].y*o.height);x.lineTo(pts[b].x*o.width,pts[b].y*o.height);x.stroke();}for(const p of pts.filter(good)){x.beginPath();x.arc(p.x*o.width,p.y*o.height,4,0,Math.PI*2);x.fill();}}
-if(!liveReady)liveReady=performance.now();const left=10000-(performance.now()-liveReady);$('liveCountdown').textContent=String(Math.max(1,Math.ceil(left/1000)));$('liveStatus').textContent=liveAngles[liveShots.length]+(fit?' · Ready, hold position.':' · Move back and keep head and feet visible.');if(left<=0&&!fit){liveReady=0;$('liveCountdown').textContent='Retry';$('liveStatus').textContent='Full body not detected. Adjust position; countdown will restart.';}else if(left<=0){const shot=document.createElement('canvas'),scale=Math.min(1,1000/Math.max(v.videoWidth,v.videoHeight));shot.width=Math.round(v.videoWidth*scale);shot.height=Math.round(v.videoHeight*scale);shot.getContext('2d').drawImage(v,0,0,shot.width,shot.height);liveShots.push(shot);const tile=document.createElement('div'),label=document.createElement('small');label.textContent=['Front','Side','Back'][liveShots.length-1];tile.append(label,shot);$('liveShots').append(tile);liveReady=0;$('liveCountdown').textContent='Captured!';$('liveUse').hidden=false;if(liveShots.length===3){stopLive();$('liveStatus').textContent='Three captures complete. Analyzing front photo automatically.';$('liveUse').click();return;} $('liveStatus').textContent='Next: '+liveAngles[liveShots.length];liveTimer=setTimeout(()=>liveTick(session),1500);return;}
+if(!fit){liveReady=0;$('liveCountdown').textContent='';$('liveStatus').textContent=liveAngles[liveShots.length]+' · Move back and keep head and feet visible.';liveTimer=setTimeout(()=>liveTick(session),150);return;}if(!liveReady)liveReady=performance.now();const left=10000-(performance.now()-liveReady);$('liveCountdown').textContent=String(Math.max(1,Math.ceil(left/1000)));$('liveStatus').textContent=liveAngles[liveShots.length]+(fit?' · Ready, hold position.':' · Move back and keep head and feet visible.');if(left<=0&&!fit){liveReady=0;$('liveCountdown').textContent='Retry';$('liveStatus').textContent='Full body not detected. Adjust position; countdown will restart.';}else if(left<=0){const shot=document.createElement('canvas'),scale=Math.min(1,1000/Math.max(v.videoWidth,v.videoHeight));shot.width=Math.round(v.videoWidth*scale);shot.height=Math.round(v.videoHeight*scale);shot.getContext('2d').drawImage(v,0,0,shot.width,shot.height);liveShots.push(shot);const tile=document.createElement('div'),label=document.createElement('small');label.textContent=['Front','Side','Back'][liveShots.length-1];tile.append(label,shot);$('liveShots').append(tile);liveReady=0;$('liveCountdown').textContent='Captured!';$('liveUse').hidden=false;if(liveShots.length===3){stopLive();$('liveStatus').textContent='Three captures complete. Analyzing front photo automatically.';$('liveUse').click();return;} $('liveStatus').textContent='Next: '+liveAngles[liveShots.length];liveTimer=setTimeout(()=>liveTick(session),1500);return;}
 }
 }catch(e){stopLive();$('liveStatus').textContent='Live tracking stopped. Try again or upload a photo.';return;}
 liveTimer=setTimeout(()=>liveTick(session),150);
 }
-$('liveStart').onclick=async()=>{if(liveStarting||liveStream)return;if(liveShots.length===3){$('liveStatus').textContent='Clear captures to start again.';return;}const session=++liveSession;liveStarting=true;$('liveStart').disabled=true;$('liveStop').hidden=false;$('liveStatus').textContent='Requesting camera permission and loading AI…';try{const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'user'},width:{ideal:720},height:{ideal:1280}},audio:false});if(session!==liveSession){stream.getTracks().forEach(t=>t.stop());return;}liveStream=stream;$('liveVideo').srcObject=stream;$('liveView').hidden=false;await $('liveVideo').play();if(!liveModel){const m=await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21/vision_bundle.mjs');const files=await m.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21/wasm');liveModel=await m.PoseLandmarker.createFromOptions(files,{baseOptions:{delegate:'CPU',modelAssetPath:'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task'},runningMode:'VIDEO',numPoses:1,minPoseDetectionConfidence:.4,minPosePresenceConfidence:.4,minTrackingConfidence:.4});}if(session!==liveSession)return;liveStarting=false;liveLast=-1;liveTick(session);}catch(e){if(session!==liveSession)return;stopLive();$('liveStatus').textContent='Camera unavailable. Allow camera access in Safari or use photo upload.';}};
+$('liveStart').onclick=async()=>{if(liveStarting||liveStream)return;if(liveShots.length===3){$('liveStatus').textContent='Clear captures to start again.';return;}const session=++liveSession;liveStarting=true;$('liveStart').disabled=true;$('liveStop').hidden=false;$('liveStatus').textContent='Requesting camera permission and loading AI…';try{const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'user'},width:{ideal:720},height:{ideal:1280}},audio:false});if(session!==liveSession){stream.getTracks().forEach(t=>t.stop());return;}liveStream=stream;$('liveVideo').srcObject=stream;$('liveView').hidden=false;await $('liveVideo').play();if(!liveModel){const m=await loadVision();const files=await m.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21/wasm');liveModel=await m.PoseLandmarker.createFromOptions(files,{baseOptions:{delegate:'CPU',modelAssetPath:'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task'},runningMode:'VIDEO',numPoses:1,minPoseDetectionConfidence:.4,minPosePresenceConfidence:.4,minTrackingConfidence:.4});}if(session!==liveSession)return;liveStarting=false;liveLast=-1;liveTick(session);}catch(e){if(session!==liveSession)return;stopLive();$('liveStatus').textContent='Camera unavailable. Allow camera access in Safari or use photo upload.';}};
 $('liveStop').onclick=()=>{stopLive();$('liveStatus').textContent='Camera stopped.';};
 $('liveClear').onclick=()=>{stopLive();liveShots=[];$('liveShots').replaceChildren();$('liveUse').hidden=true;$('liveStatus').textContent='Captures cleared.';};
-$('liveUse').onclick=()=>{if(!liveShots.length||busy)return;stopLive();photoRevision++;img=liveShots[0];lastPose=null;marks=[];marking=false;$('scanResults').replaceChildren();$('calStatus').textContent='';canvas.width=img.width;canvas.height=img.height;ctx.drawImage(img,0,0);canvas.hidden=false;$('analyze').disabled=false;$('analyze').click();};
+$('liveUse').onclick=()=>{if(!liveShots.length||busy)return;stopLive();photoRevision++;scanSummary={};img=liveShots[0];lastPose=null;marks=[];marking=false;$('scanResults').replaceChildren();$('calStatus').textContent='';canvas.width=img.width;canvas.height=img.height;ctx.drawImage(img,0,0);canvas.hidden=false;$('analyze').disabled=false;$('analyze').click();};
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stopLive();});window.addEventListener('pagehide',stopLive);
 let dayData=read('fitvyonDays',{});if(!dayData||typeof dayData!=='object'||Array.isArray(dayData))dayData={};
 function localDay(d=new Date()){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
