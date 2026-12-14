@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>FITVYON V6</title>
+<title>FITVYON V7</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#0b1014;color:#f5f7f8;font:16px system-ui;padding:24px 18px 110px}
@@ -30,7 +30,7 @@ button:disabled{opacity:.5}
 <body>
 <main>
 <h1>FIT<em>VYON</em></h1>
-<small>SCAN. TRACK. TRANSFORM. · V6</small>
+<small>SCAN. TRACK. TRANSFORM. · V7</small>
 
 <section id="home">
 <h2 id="welcome">Welcome to FITVYON</h2>
@@ -114,7 +114,7 @@ button:disabled{opacity:.5}
 <form id="askForm"><label>Age group<select id="askAge"><option value="teen">13–17 / general guidance</option><option value="adult">18+</option></select></label><label for="askQuery">What would you like to know?</label><input id="askQuery" type="search" maxlength="500" placeholder="Ask about fitness, food or recovery..." required><button>Ask FITVYON</button></form>
 <div id="askAnswer" role="status" aria-live="polite"></div>
 <small>General educational guidance, not medical advice. Questions stay in this browser.</small></article>
-<article id="advice"></article>
+<article><h2>Daily schedule assistant</h2><p>Plan meals, training and sleep around your routine. Times are suggestions, not strict rules.</p><form id="scheduleForm"><label>Age group<select id="scheduleAge"><option value="teen">13–17</option><option value="adult">18+</option></select></label><label>Wake-up time<input id="wakeTime" type="time" value="07:00" required></label><label>Workout time (optional)<input id="trainingTime" type="time"></label><label>Preferred sleep duration<select id="sleepHours"><option value="9">9 hours</option><option value="8">8 hours</option><option value="10">10 hours</option><option value="7">7 hours</option></select></label><button>Build my daily schedule</button></form><div id="scheduleOutput" aria-live="polite"></div><button id="deleteSchedule" type="button">Delete saved schedule</button><small>Saved on this device only. No alarms or notifications are sent.</small></article><article id="advice"></article>
 <article><h2>Your personalized plan</h2><p>For adults 18+. Confirm measured height and weight. Estimates are starting points, not medical prescriptions.</p>
 <form id="planForm">
 <label>Age<input id="agePlan" type="number" min="18" max="100" required></label>
@@ -341,6 +341,7 @@ $('reset').onclick=()=>{
 if(confirm('Delete all FITVYON data?')){
 localStorage.removeItem('fitvyon');
 localStorage.removeItem('fitvyonProfile');
+localStorage.removeItem('fitvyonSchedule');
 location.reload();
 }
 };
@@ -606,6 +607,7 @@ let a;
 if(/suicid|self.harm|purge|starv|faint|chest pain|can.t breathe/.test(q))a='Please seek help from a trusted person and a qualified healthcare professional. For immediate danger, contact emergency services.';
 else if(/injur|pain|surgery|medicat|diagnos|dizz/.test(q))a='Do not train through pain or concerning symptoms. A qualified healthcare professional can assess your situation and advise on safe activity.';
 else if(teen&&/calori|deficit|bulk|cutting|weight|fat|skinny|abs|jawline|diet/.test(q))a='While growing, focus on regular balanced meals, enough energy for school and sports, enjoyable movement and recovery. Avoid restrictive diets or appearance-based targets. A trusted adult and pediatric clinician or dietitian can help with individual concerns.';
+else if(/schedul|meal time|bedtime|wake up/.test(q))a='Use the Daily schedule assistant below to set your wake time, workout time and sleep duration. It creates suggested meal and bedtime times around your routine.';
 else if(/sleep|recover|rest|sore/.test(q))a=teen?'Aim for 8–10 hours of sleep, regular meals and recovery between hard sessions.':'Aim for 7–9 hours of sleep, regular meals and recovery between hard sessions.';
 else if(/stamina|cardio|endurance|running/.test(q))a='Build endurance gradually with enjoyable walking, cycling, running or sports. Start at a comfortable pace and increase duration as recovery allows.';
 else if(/workout|exercise|gym|muscle|strength|home/.test(q))a=teen?'Try supervised, technique-focused strength training, sports and enjoyable movement. Start with comfortable bodyweight exercises and avoid maximal lifts without qualified supervision.':'Start with two or three full-body strength sessions weekly, including a squat, push, pull and hip hinge. Progress gradually and allow recovery. Use the personalized plan below for more detail.';
@@ -614,6 +616,25 @@ else if(/calori|deficit|bulk|weight|fat|diet/.test(q))a='For adults, calorie nee
 else a='I do not have a reliable built-in answer to that question. Try asking about balanced meals, strength training, stamina, hydration or sleep. Live AI chat is not connected.';
 $('askAnswer').textContent=a;
 };
+const scheduleMinutes=s=>{const [h,m]=s.split(':').map(Number);return h*60+m;};
+const scheduleClock=n=>{n=((n%1440)+1440)%1440;const h=Math.floor(n/60);return (h%12||12)+':'+String(n%60).padStart(2,'0')+(h<12?' AM':' PM');};
+function buildSchedule(save){
+const teen=$('scheduleAge').value==='teen',wake=scheduleMinutes($('wakeTime').value),hours=Number($('sleepHours').value),train=$('trainingTime').value;
+const out=$('scheduleOutput');out.replaceChildren();
+const add=s=>{const p=document.createElement('p');p.textContent=s;out.append(p);};
+if(!Number.isFinite(wake))return;
+if(teen&&hours<8){add('Teens generally need 8–10 hours of sleep. Choose at least 8 hours.');return;}
+const awake=1440-hours*60,bed=wake+awake;
+const events=[[wake,'Wake up'],[wake+60,'Breakfast'],[wake+Math.round(awake*.36),'Lunch'],[wake+Math.round(awake*.57),'Snack if hungry'],[wake+Math.round(awake*.76),'Dinner'],[bed-45,'Wind down: dim lights and relax'],[bed,'Bedtime']];
+if(train){let t=scheduleMinutes(train);while(t<wake)t+=1440;if(t>=bed){add('Your workout falls outside your planned waking hours. Adjust workout or sleep time.');}else{events.push([t,'Workout / sports']);if(t-60>=wake)events.push([t-60,'Optional pre-workout snack if hungry']);if(t+60<bed)events.push([t+60,'Post-workout meal or snack if needed']);}}
+events.sort((a,b)=>a[0]-b[0]).forEach(([t,label])=>add(scheduleClock(t)+' — '+label));
+add('Sleep target: '+hours+' hours. Shift meals around school, work and hunger; combine nearby snacks and meals rather than eating twice by the clock.');
+if(save)store('fitvyonSchedule',{age:$('scheduleAge').value,wake:$('wakeTime').value,train,hours});
+}
+$('scheduleForm').onsubmit=e=>{e.preventDefault();buildSchedule(true);};
+const savedSchedule=read('fitvyonSchedule',null);
+if(savedSchedule){$('scheduleAge').value=savedSchedule.age;$('wakeTime').value=savedSchedule.wake;$('trainingTime').value=savedSchedule.train;$('sleepHours').value=String(savedSchedule.hours);buildSchedule(false);}
+$('deleteSchedule').onclick=()=>{if(store('fitvyonSchedule',null))$('scheduleOutput').replaceChildren();};
 render();
 </script>
 </body>
