@@ -30,7 +30,7 @@ button:disabled{opacity:.5}
 <body>
 <main>
 <h1>FIT<em>VYON</em></h1>
-<small>SCAN. TRACK. TRANSFORM.</small>
+<small>SCAN. TRACK. TRANSFORM. · V2.1</small>
 
 <section id="home">
 <h2 id="welcome">Welcome to FITVYON</h2>
@@ -313,6 +313,8 @@ location.reload();
 };
 
 let img=null;
+let photoRevision=0;
+let stage='photo';
 let detector=null;
 let busy=false;
 
@@ -320,18 +322,22 @@ const canvas=$('photo');
 const ctx=canvas.getContext('2d');
 
 $('file').onchange=async()=>{
+const revision=++photoRevision;
 let f=$('file').files[0];
 if(!f)return;
 
 $('analyze').disabled=true;
 img=null;
+canvas.hidden=true;
+$('status').textContent='Preparing photo...';
 
 let url=URL.createObjectURL(f);
 
 try{
 let i=new Image();
 i.src=url;
-await i.decode();
+await new Promise((resolve,reject)=>{if(i.complete&&i.naturalWidth)resolve();else {i.onload=resolve;i.onerror=reject;}});
+if(revision!==photoRevision)return;
 
 let scale=Math.min(1,1000/Math.max(i.width,i.height));
 
@@ -340,13 +346,16 @@ canvas.height=Math.round(i.height*scale);
 
 ctx.drawImage(i,0,0,canvas.width,canvas.height);
 
-img=i;
+img=document.createElement('canvas');
+img.width=canvas.width;img.height=canvas.height;
+img.getContext('2d').drawImage(canvas,0,0);
 canvas.hidden=false;
 
 $('status').textContent='Photo ready for AI analysis.';
 $('analyze').disabled=false;
 
 }catch{
+if(revision!==photoRevision)return;
 $('status').textContent='Could not read photo. Try JPEG or PNG.';
 }finally{
 URL.revokeObjectURL(url);
@@ -364,16 +373,20 @@ $('status').textContent='Loading AI model and analyzing body...';
 try{
 if(!detector){
 
+stage='AI library';
 const m=await import(
-'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22-rc.20250304/+esm'
+'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21/vision_bundle.mjs'
 );
 
+stage='WebAssembly runtime';
 const files=await m.FilesetResolver.forVisionTasks(
-'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22-rc.20250304/wasm'
+'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21/wasm'
 );
 
+stage='pose model';
 detector=await m.PoseLandmarker.createFromOptions(files,{
 baseOptions:{
+delegate:'CPU',
 modelAssetPath:'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task'
 },
 runningMode:'IMAGE',
@@ -383,7 +396,9 @@ numPoses:1
 
 ctx.drawImage(img,0,0,canvas.width,canvas.height);
 
-let result=detector.detect(canvas);
+stage='body detection';
+$('status').textContent='Detecting body landmarks...';
+let result=detector.detect(img);
 let pts=result.landmarks[0];
 
 if(!pts){
@@ -435,7 +450,7 @@ $('status').textContent=
 ' of 33 body landmarks detected. Body composition measurements are not inferred.';
 
 }catch(e){
-$('status').textContent='AI could not load. Check your internet connection or try Safari.';
+$('status').textContent='Scan failed during '+stage+'. Try again in Safari or Chrome with a stable connection. '+String(e.message||e).slice(0,160);
 console.error(e);
 
 }finally{
