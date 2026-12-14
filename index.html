@@ -25,14 +25,14 @@ label{display:block;margin-top:8px}
 button:disabled{opacity:.5}
 .hero{background:linear-gradient(145deg,#233b28,#15201b)}
 [hidden]{display:none!important}
-</style>
+.membership-card{border:1px solid #53616a}.membership-card:last-of-type{border-color:#8cf54a}.membership-price{font-size:32px;color:#8cf54a}.membership-note{font-size:13px}nav{overflow-x:auto}nav button{min-width:43px}</style>
 </head>
 <body>
 <main>
 <h1>FIT<em>VYON</em></h1>
 <small>SCAN. TRACK. TRANSFORM.</small>
 
-<section id="home">
+<section id="home"><button type="button" onclick="go('membership')">Explore FITVYON memberships</button>
 <h2 id="welcome">Welcome to FITVYON</h2>
 <article class="hero">
 <svg viewBox="0 0 240 180" width="100%" height="180" fill="none" stroke="#8cf54a" stroke-width="2">
@@ -170,12 +170,12 @@ button:disabled{opacity:.5}
 <label>Health considerations<select id="suppHealth"><option value="unknown">Not sure / prefer not to say</option><option value="yes">Medication, medical condition, pregnancy or breastfeeding</option><option value="no">None known</option></select></label>
 <button id="suppReview">Review supplement information</button><div id="suppOutput" aria-live="polite"></div></article>
 <article><h3>Quality and safety</h3><p>Look for independent testing such as NSF Certified for Sport, USP Verified or Informed Sport. Certification is product-specific and does not prove effectiveness. Avoid fat burners, proprietary stimulant blends and unverified products.</p><p><a style="color:#8cf54a" href="https://ods.od.nih.gov/factsheets/list-all/" target="_blank" rel="noopener noreferrer">NIH supplement fact sheets</a> · <a style="color:#8cf54a" href="https://www.nsfsport.com/" target="_blank" rel="noopener noreferrer">NSF Certified for Sport</a></p></article></section>
-<section id="schedule" hidden><h2>My Schedule</h2><article class="hero"><h3>Lock In Today</h3><label>Choose date<input type="date" id="dayDate"></label><h2 id="dayScore">0 / 0 completed</h2><progress id="dayProgress" value="0" max="1" style="width:100%;accent-color:#8cf54a"></progress><p id="weekScore"></p><button id="dayImport">Import my meal &amp; sleep plan</button></article><article><h3>Daily routine</h3><div id="dayTasks"></div><form id="dayAdd"><label>Activity<input id="dayName" required maxlength="100" placeholder="Gym, breakfast, class..."></label><label>Time<input type="time" id="dayTime" required></label><button>Add activity</button></form></article><article><h3>Water intake</h3><h2 id="dayWater">0 mL</h2><button id="dayCup">+250 mL</button><button id="dayBottle">+500 mL</button><form id="dayWaterForm"><label>Custom amount (mL)<input id="dayAmount" type="number" min="1" max="2000" required></label><button>Log water</button></form><button id="dayUndo">Undo last water entry</button><small>Track what you actually drink. Hydration needs vary.</small></article><article><h3>Daily notes</h3><textarea id="dayNotes" maxlength="1000" rows="4" style="width:100%;background:#101418;color:white;border-radius:12px;padding:12px" placeholder="Meals eaten, workout details, energy, sleep..."></textarea><button id="daySaveNotes">Save notes</button><p id="dayMessage" role="status"></p></article><small>Stored in this browser only. No notifications or cloud sync yet.</small></section><nav>
+<section id="schedule" hidden><h2>My Schedule</h2><article class="hero"><h3>Lock In Today</h3><label>Choose date<input type="date" id="dayDate"></label><h2 id="dayScore">0 / 0 completed</h2><progress id="dayProgress" value="0" max="1" style="width:100%;accent-color:#8cf54a"></progress><p id="weekScore"></p><button id="dayImport">Import my meal &amp; sleep plan</button></article><article><h3>Daily routine</h3><div id="dayTasks"></div><form id="dayAdd"><label>Activity<input id="dayName" required maxlength="100" placeholder="Gym, breakfast, class..."></label><label>Time<input type="time" id="dayTime" required></label><button>Add activity</button></form></article><article><h3>Water intake</h3><h2 id="dayWater">0 mL</h2><button id="dayCup">+250 mL</button><button id="dayBottle">+500 mL</button><form id="dayWaterForm"><label>Custom amount (mL)<input id="dayAmount" type="number" min="1" max="2000" required></label><button>Log water</button></form><button id="dayUndo">Undo last water entry</button><small>Track what you actually drink. Hydration needs vary.</small></article><article><h3>Daily notes</h3><textarea id="dayNotes" maxlength="1000" rows="4" style="width:100%;background:#101418;color:white;border-radius:12px;padding:12px" placeholder="Meals eaten, workout details, energy, sleep..."></textarea><button id="daySaveNotes">Save notes</button><p id="dayMessage" role="status"></p></article><small>Stored in this browser only. No notifications or cloud sync yet.</small></section><section id="membership" hidden><h2>Choose your membership</h2><p>Membership preview — all existing beta features remain free. No payment or subscription is created.</p><label>Billing period<select id="billingPeriod"><option value="month">Monthly</option><option value="year">Annual</option></select></label><article class="membership-card"><h3>FITVYON Free</h3><strong class="membership-price" data-month="$0" data-year="$0">$0</strong> <span class="billing-unit">/ month</span><p>Basic scan and progress tracking</p><p>One scan per week (planned)</p><button type="button" data-plan="Free">Preview Free</button></article><article class="membership-card"><h3>FITVYON Plus</h3><strong class="membership-price" data-month="$5.99" data-year="$49.99">$5.99</strong> <span class="billing-unit">/ month</span><p>Advanced scans and estimated measurements</p><p>3D visualization, scan history and supplement guidance</p><button type="button" data-plan="Plus">Preview Plus</button></article><article class="membership-card"><h3>FITVYON Pro</h3><strong class="membership-price" data-month="$12.99" data-year="$99.99">$12.99</strong> <span class="billing-unit">/ month</span><p>Everything in Plus</p><p>Personalized workouts, meal plans, fitness coach and schedules</p><button type="button" data-plan="Pro">Preview Pro</button></article><p id="membershipStatus" role="status"></p><small>Planned features and prices may change before launch. Body measurements are estimates, not medical assessments.</small></section><nav>
 <button onclick="go('home')">Home</button>
 <button onclick="go('scan')">Scan</button>
 <button onclick="go('progress')">Progress</button>
 <button onclick="go('coach')">Coach</button>
-<button onclick="go('supplements')">Supps</button><button onclick="go('schedule')">Schedule</button><button onclick="go('profile')">Profile</button>
+<button onclick="go('supplements')">Supps</button><button onclick="go('schedule')">Schedule</button><button onclick="go('profile')">Profile</button><button onclick="go('membership')">Plans</button>
 </nav>
 
 <script>
@@ -205,7 +205,7 @@ return false;
 
 function go(id){
 if(id!=='scan')stopLive();
-for(const p of ['home','scan','progress','coach','supplements','schedule','profile']){
+for(const p of ['home','scan','progress','coach','supplements','schedule','profile','membership']){
 $(p).hidden=p!==id;
 }
 render();
@@ -708,6 +708,7 @@ function addWater(n){const d=dayRecord();d.water.push(n);saveDay(d);}
 $('dayCup').onclick=()=>addWater(250);$('dayBottle').onclick=()=>addWater(500);$('dayWaterForm').onsubmit=e=>{e.preventDefault();addWater(Number($('dayAmount').value));$('dayAmount').value='';};$('dayUndo').onclick=()=>{const d=dayRecord();d.water.pop();saveDay(d);};
 $('daySaveNotes').onclick=()=>{const d=dayRecord();d.notes=$('dayNotes').value;if(saveDay(d))$('dayMessage').textContent='Notes saved.';};
 $('dayImport').onclick=()=>{const s=read('fitvyonSchedule',null);if(!s){go('coach');$('scheduleForm').scrollIntoView();return;}const w=scheduleMinutes(s.wake),awake=1440-s.hours*60;const events=[[w,'Wake up'],[w+60,'Breakfast'],[w+Math.round(awake*.36),'Lunch'],[w+Math.round(awake*.57),'Snack if hungry'],[w+Math.round(awake*.76),'Dinner'],[w+awake-45,'Wind down'],[w+awake,'Bedtime']];if(s.train)events.push([scheduleMinutes(s.train),'Workout / sports']);const d=dayRecord();for(const [m,name] of events){const n=((m%1440)+1440)%1440,time=String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');if(!d.tasks.some(t=>t.name===name&&t.time===time))d.tasks.push({name,time,done:false});}saveDay(d);};
+$('billingPeriod').onchange=()=>{const period=$('billingPeriod').value;document.querySelectorAll('.membership-price').forEach(el=>el.textContent=el.dataset[period]);document.querySelectorAll('.billing-unit').forEach(el=>el.textContent='/ '+period);};document.querySelectorAll('[data-plan]').forEach(el=>el.onclick=()=>{$('membershipStatus').textContent=el.dataset.plan+' selected for preview only. No payment taken; beta access is unchanged.';});
 renderDay();
 render();
 </script>
